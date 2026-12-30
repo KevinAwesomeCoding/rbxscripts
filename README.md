@@ -21,7 +21,17 @@ rbxscripts/
     │   └── Kick a Lucky Block Equip Best Pet.lua (place 89469502395769)
     └── lookdown/
         └── lookdown.lua                (GameId 10148749921)
+    └── cave-diving/
+        ├── reference/OP_Menu.lua       (source reference, not auto-loaded)
+        ├── reference/Sigmamoment.lua   (source reference, not auto-loaded)
+        └── (cave_diving_solver.luau — TODO)
 ```
+
+## Docs
+
+- `docs/cave-diving-experience.md` — Cave Diving Experience (mining) game internals:
+  remote names, world structure, proximity-ring trick, source-script bugs, and the
+  planned `cave_diving_solver.luau` blueprint. Status: not implemented yet.
 
 ## Install
 
