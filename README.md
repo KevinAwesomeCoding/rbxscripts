@@ -27,6 +27,7 @@ rbxscripts/
         └── (cave_diving_solver.luau — TODO)
     └── tools/
         └── recon.luau                  (manual: IDs, remotes, state, outgoing spam)
+        └── template.luau               (starter for a new per-game script)
 ```
 
 ## Manual tools (not auto-loaded)
@@ -38,6 +39,9 @@ rbxscripts/
   Prints + copies PlaceId/GameId, lists every remote path, dumps LocalPlayer values,
   then live-logs outgoing FireServer/InvokeServer calls in a draggable panel.
   Use it to capture the IDs for a new game's registry entry.
+- `scripts/tools/template.luau` — starter for a new per-game script: self-gate,
+  safe invoke/fire, ring trick, value watcher, toggle UI, lifecycle + console API.
+  Copy to `scripts/<game>/<name>.luau` and fill in.
 
 ## Docs
 

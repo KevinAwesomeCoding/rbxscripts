@@ -168,3 +168,46 @@ and to map remotes before writing a solver.
 
 Note: outgoing only. For incoming server→client calls and script call-site tracing,
 run Hydroxide or SimpleSpy alongside (hooks both directions + debug.info).
+
+## 10. Third search pass (2026-12-30) — local dev tooling + UI + engine-level
+
+### Local dev tooling (write scripts faster, with types/formatting/linting)
+These are the real Roblox-ecosystem dev tools, not exploit things, and they make
+writing/refactoring Luau far less error-prone:
+- https://github.com/JohnnyMorganz/luau-lsp (~610★) — Luau language server for VS Code:
+  autocomplete, type diagnostics, go-to-definition. Catches typos before the executor does.
+- https://github.com/JohnnyMorganz/StyLua (~2400★) — Luau/Lua formatter.
+- https://github.com/Kampfkarren/selene (~880★) — fast Lua linter.
+- https://github.com/rojo-rbx/rojo (~2050★) — sync local files into Roblox Studio.
+- https://github.com/rojo-rbx/rokit (~580★) — toolchain manager installing the above.
+- https://github.com/UpliftGames/wally (~550★) — package manager for Roblox projects.
+
+For rbxscripts specifically: StyLua + Selene on `scripts/` catches syntax slips
+(StyLua fails on bad syntax) before pushing to `main`.
+
+### UI libraries (continued)
+- https://github.com/Footagesus/WindUI (~415★) — open-source UI library built for
+  script hubs; the strongest of the UI-lib finds.
+
+### Aimbot / combat frameworks
+- https://github.com/ttwizz/Open-Aimbot (~48★) — universal aim-assist framework.
+- https://github.com/Zackanimates08/Open-Aimbot (~16★) — fork/mirror.
+
+### Engine-level / Hyperion
+- https://github.com/meltedcubes/sebastian (~31★) — PE decryptor aimed at
+  Roblox/Hyperion-protected binaries. Engine-level research, read the code first.
+
+### Spam pattern (near-identical repos, do not trust)
+`*-2026`, `quantum-roblox-core`, `Blank-Hub-Drifter`, `Quantum-Forbidden`,
+`meow-ware`, `Bloxwave-Flux-Client` etc. — 60-70★ clusters, generic descriptions,
+"Best Open-Source ... 2026". These are coordinated SEO/trojan-bait repos. The
+description text is AI-generated and the payload is not a script hub.
+
+## 11. In-repo starter template
+
+`scripts/tools/template.luau` — copy to `scripts/<game>/<name>.luau`, set
+`PLACE_ID`/`GAME_ID`, fill the `TODO`, register in `Redirectory.lua`. Ships:
+self-gate, `log`, `invoke` (watchdog so a hung RemoteFunction never freezes the
+script), `fire` (cooldown), `withRing` (proximity-ring trick), `getValue`/`watch`
+(ValueBase helpers), `start`/`stop` lifecycle with connection cleanup, a minimal
+toggle button, and a `getgenv()[NAME]` console API.
