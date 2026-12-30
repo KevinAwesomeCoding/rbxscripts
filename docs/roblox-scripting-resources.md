@@ -304,3 +304,96 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rb
 - Typical flow on a new game: `recon.luau` (IDs + remotes) → `mapper.luau`
   (find the objects) → `spy.luau` (watch both directions live) → copy
   `template.luau` → solver.
+
+## 14. Fifth search pass (2026-12-30) — UI, MCP bridges, profilers, FFlags, obfuscator ecosystem
+
+### UI libraries (verified star counts)
+- `SirMallard/Iris` (~378★) — immediate-mode GUI library (debug/visualisation panels,
+  strong for tool windows, not for gamer hubs).
+- `centau/vide` (~381★) — reactive Luau UI (signals-based, clean tree rendering).
+- `tazasa/nyx-ui` (~99★) — single-file Luau UI library, drop-in `loadstring`-friendly.
+- `GhostDuckyy/UI-Libraries` (~231★) — bundling/collection of hub UI libs.
+- `Roblox/roact` (~626★) — official React-style view library (Studio-side and client).
+- `Linoria` forks are scattered (all <3★ after the original was deleted) — grab from a
+  known hub repo if you need it; WindUI (`Footagesus/WindUI`, ~416★) stays the pick.
+
+### Executor MCP / AI-in-the-loop bridges (this is how automated probing works)
+- `dissering/roblox-executor-mcp` (~84★) — MCP server for interacting with live
+  Roblox clients (this is the pattern our own MCP loader uses).
+- `0neShot101/rbxdev-ls` (~20★) — Luau language server + VS Code extension, strict
+  type checking and completions against the real API dump.
+- `PROROBLOX43/roblox-devkit-ai` (~55★) — Claude Code toolkit for Roblox dev:
+  skills, agents, safety hook, local MCP server (Studio + Blender workflows).
+- Forks/clones worth knowing exist: `Muhammad-Tanvirul-Islam-Shayeem/Roblox-MCP` (~16★),
+  `ltseverydayyou/roblox-mcp-bridge` (~7★), `PolarisHub/executor-mcp-roblox` (~6★),
+  `fiangg20/superbase` (~4★), `bzzimmy/macsploit-mcp` (~1★).
+
+### Decompiler ecosystem adds
+- `shrimp-nz/medal` (~84★) — the base several forks build on.
+- `Kiet1308/Tovek` (~54★) — readability/performance fork of medal, actively pushed.
+- `focatdev/Koralys` (~49★) — Luau 5.x/6.x decompiler + disassembler.
+- `officialmelon/BetterDecompiler` (~46★) — AI-assisted decompile via executor
+  `decompile` function.
+- `boydev-1444/lunaux-decompiler` (~20★) — another Luau decompiler.
+- `sarb2u/luau-bytecode-lens` (~69★) — flagged: same "Best Open-Source 2026" bait
+  phrasing as the spam cluster, despite the useful-sounding description.
+
+### Obfuscators / deobfuscators (test your own scripts against these)
+- `prometheus-lua/Prometheus` (~561★) — Lua/Luau obfuscator in pure Lua.
+- `prostone4/Prometheus-Rust` (~14★) — Rust port.
+- `Herrtt/ironbrew3` (~15★) — IronBrew3 Luau obfuscator.
+- `ShufflePerson/De4Lua` (~30★) — universal Lua deobfuscator.
+- `indirectatech/olssa` (~16★) — obfuscated Luau script security auditor.
+- `uddudh/luaguard-unpack` (~1★) — extract bytecode from Lua-Guard protected scripts
+  (read source before running; tiny repo).
+
+### Visuals / combat / misc (legit repos)
+- `Exunys/AirHub-V2` (~85★) — universal targeting, ESP, crosshair GUI (replacement
+  for the 2023 AirHub).
+- `Exunys/Exunys-ESP` (~21★) — universal ESP module (drawing-API based).
+- `ahmicy/simplepath` (~75★) — the go-to pathfinding module (A*/waypoints, agents).
+- `slattist/nvrmaintain` (~18★) — FastFlags reference/notes, documents how client
+  feature flags alter behavior (useful when a game relies on client-side flags).
+- `roblox-aurora/ModRemote` (~18★) — clean client/server remote module (legit
+  Roblox dev, good reference for how remotes *should* be structured when hunting
+  for the ones that aren't).
+- `Kenji-Shore/Roblox-Client-Server-Time-Sync-Module` (~18★) — time-sync reference.
+- `ElixNoir/Roblox-Replicator` (0★) — client/server cross-network object references.
+
+### Profiling / Studio tooling
+- `Layfate/Optic` (~3★) — Studio profiler: CPU capture, memory baselines, diagnostics.
+- `JustChooseAndrew/tracy-luau` (~2★) — Tracy profiler integration for Luau.
+- `V4IN-GLORY/Gizmo` (~2★) — Studio MCP: Luau execution, UI checks, playtests,
+  profiling.
+
+### Reverse-engineering write-ups
+- `Soloristv/Real-reversed` (0★) — static RE of the "Real" executor: vault crypto,
+  packed-payload unpacking. Read-only curiosity, not a tool.
+- `858625527/Unpack-Roblox-Shader` (0★) — unpack `.pack` files from Roblox's
+  shaders directory.
+
+### Bait clusters observed this pass (do not run)
+- "Executor 2026 / keyless / anti-ban / sUNC 98% / HWID lock" — dozens of repos at
+  exactly 31–32★ with identical description templates (`kwame-one/Krnl-executor`,
+  `EQXai/Quasar-win`, `adrianlogane/Saber-v2`, `kevin-omini/Hydrogen-v3`,
+  `akrichikov/Trigon-pc`, `AgenceGlanum/Pulse-v2`, `crangarita/Cipher-v3`,
+  `AgenceGlanum/Codex-v3`, `prasanthalagesan/Oxygen`, `franemab/Aura-win`).
+- "Free 2026 keyless" script-runner SEO pages: `windeconomicsouk/solara-executor`
+  (~110★), `aayushraj5480-svg/quantum-roblox-core` (~70★),
+  `winnerslugforge/fluxus-executor` (~82★), `diskengineerquest/aroid-executor` (~82★),
+  `Circlesolyield/volatility-executor` (~82★),
+  `Perspectivemubrace/trigon-executor-key` (~82★),
+  `Nightsolinverter/roblox-hub-script` (~94★).
+- "Hot-reload / profile executor" clones at 282★ / 74★ / 73★ with copy-paste
+  descriptions: `lblackstarl/roblox-executor`, `NeutronDustPillage/Lunar-Roblox-Executor`,
+  `NeutronDustPillage/Valex-Executor-Windows`, `CycloneSmith/lunar-roblox`.
+- "Script hub + ESP + auto-farm" 49★ clones: `MematiReis/codex-executor-luau`,
+  `herimperialgracepro/redz-hub-roblox-vetamar`, `abraham3052011-debug/piggy-script`,
+  `Saimoninnit/jujutsu-infinite-script-hub`, etc.
+- Per-game auto-farm pages: `iharsh01/anime-adventures-helper` (~163★),
+  `Nandini-1999/grow-a-garden-script-roblox-tadaven` (~108★),
+  `areabookkeeperview/grow-a-garden-auto-farm` (~94★),
+  `DiameterGiraffe/anime-vanguard-auto-farm` (~94★), `razy2056-cpu/roblox-power-hub-prime`
+  (~72★) — all "keyless … 2026" templates, all pushed within days.
+  Rule of thumb reinforced: stars don't rescue a repo whose description is a
+  keyword-stuffed sentence and whose commits are a single drop.
