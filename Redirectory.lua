@@ -129,6 +129,12 @@ local REGISTRY = {
         games = { 10148749921 },
         files = { "scripts/lookdown/lookdown.lua" },
     },
+    {
+        name = "bed_brawl",
+        places = { 88731063470782 },
+        games = { 10775003394 },
+        files = { "scripts/bed-brawl/bed_brawl.luau" },
+    },
 }
 
 -- =====================================================================
