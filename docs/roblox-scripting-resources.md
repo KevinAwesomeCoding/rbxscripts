@@ -425,8 +425,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rb
 ### Combat / hitbox
 - `RectangularObject/UniversalHBE` (~20★) — universal hitbox extender (the
   reference implementation the other 0★ copies clone).
-- `2244qazwsx0/rspy` — typo, actual: `2233qazwsx0/rspy` (~1★) — remote
-  observer/tamper programmable API for executors.
+- `2233qazwsx0/rspy` (~1★) — remote observer/tamper programmable API for executors.
 
 ### Executor RE write-ups
 - `whatever3321/nexomia-leaked` (~7★) — static RE of Nexomia executor build 0.5.0:
@@ -438,7 +437,7 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rb
 - More "executor 2026" single-drop repos (`sSirHurt/SirHurt-Ex-2026` 0★,
   `prizecrewma/Roblox-Executor---Roblox-Script-Executor-2026` 7★,
   `virrylesstx/Xeno-Executor` 1★ — note: impersonates the Xeno name, do not run).
-- `lusheelk7688-pixel/luau-pkg-forge` (~70★) and `tanantha444-collab/lune-egg-chase-deterministic-net`
+- `susheelk7688-pixel/luau-pkg-forge` (~70★) and `tanantha444-collab/lune-egg-chase-deterministic-net`
   (~68★) — same keyword template as the pass-5 bait, unrelated to Luau tooling.
 
 ## 16. In-repo source grabber
@@ -458,3 +457,56 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rb
 - Report is copied to clipboard; console API `getgenv().srcgrab.run() / .report() / .files`.
 - Run it right after `recon.luau` + `mapper.luau`: you get the game's client
   source to read alongside the live remote spy log.
+
+## 17. Seventh search pass (2026-12-30) — curated lists, external cheats, GUI conversion
+
+### Curated lists (the best index-of-indexes)
+- `awesome-roblox/awesome-roblox` (~115★) — curated list of Roblox OSS (libraries,
+  frameworks, plugins, tools). Read this before any search of your own.
+- `dev-district/awesome-roblox-skills` (~97★) — directory of AI agent skills for
+  Roblox dev (Studio, Luau, UI, VFX, Blender, animation).
+- `gamedev-skills/awesome-gamedev-agent-skills` (~19.4k★) — 82 game-dev skills
+  covering Roblox among Godot/Unity/Unreal; big umbrella list.
+- `Coyenn/awesome-roblox-ts` (~47★) — roblox-ts package index.
+- `YetAnotherClown/awesome-react-lua` (~31★) — React-Lua ecosystem.
+
+### External (C++) cheat ecosystem
+- `ff0l/Roblox-external` (~26★) — Windows overlay: silent aim, ESP, explorer,
+  auto-updating offsets.
+- `ff0l/roblox-external-guide` (~4★) — practical guide to building externals:
+  architecture, offsets, LIVE channel, ESP, overlay. The guide is the valuable half.
+- `nordlol/nord-external` (~12★) — universal external ESP, GLFW overlay.
+- `kaisahur/ford-external` (~9★) — DirectComposition overlay, low-latency.
+- `MmAllocateIndependentPages/roblox-external` (~4★) — GDI overlay base,
+  auto-updating offsets.
+- `dayoungthugger/roblox-external-base` (~3★) — DirectComposition overlay base.
+- The pass-2 internal/offset repos (Roblox-Offsets-Website, Internal-Function-Atlas,
+  offset-dumper) pair with any of these for offset sourcing.
+
+### Executor source (historical, for RE study not use)
+- `rakion99/IceMeme` (~57★) — C# exploit with Lua C API + simple UI (2021).
+- `source-provider/cherry` (~16★) — "98% UNC" exploit source (2023).
+- `source-provider/objective` (~6★), `source-provider/argon` (~6★) — same era.
+- `MailmaskMe/RobloxExploitLibrary` (~1★) — helper lib for writing an executor.
+
+### GUI / tooling quality-of-life
+- `uniquadev/GuiToLuaConverter` (~28★) — Studio GUI to Luau code converter.
+- `displaynameroblox/local-manager-library` (~1★) — executor-side file ops,
+  HTTP downloads, HTML-to-GUI helpers.
+- `Pa1ntex/Classic-Gui-SecretScript` (~13★) — 2022 classic GUI hub (reference).
+
+### Bait / impersonation flags
+- `horntanageradmire/xeno-free-hack` (~28★) — impersonates Xeno and is a
+  "Xeno Cheat 2026 / External" single-drop page. Not the real executor, do not run.
+- More per-game preset repos (`MeadowlarkLead/rivals-script` ~12★).
+
+## 18. Saturation note
+
+Seven passes have covered: remote spies, explorers, decompilers, obfuscators,
+saveinstance, offsets/internal, external C++ bases, UI libs, pathfinding, UI
+conversion, profiling, local runtimes, API dumps, FFlags, curated awesome lists.
+After this point GitHub search returns overwhelmingly (a) copies of the same
+bait clusters already documented, or (b) 0–2★ single-drop repos whose entire
+value is duplicated by a higher-star repo in sections 1–17. New tooling effort
+should go into using the tools in `scripts/tools/` on actual games
+(recon → mapper → srcgrab → spy → template), not more repo hunting.
