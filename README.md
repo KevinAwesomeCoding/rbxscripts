@@ -25,7 +25,19 @@ rbxscripts/
         ├── reference/OP_Menu.lua       (source reference, not auto-loaded)
         ├── reference/Sigmamoment.lua   (source reference, not auto-loaded)
         └── (cave_diving_solver.luau — TODO)
+    └── tools/
+        └── recon.luau                  (manual: IDs, remotes, state, outgoing spam)
 ```
+
+## Manual tools (not auto-loaded)
+
+- `scripts/tools/recon.luau` — run in the executor console in any game:
+  ```lua
+  loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/recon.luau"))()
+  ```
+  Prints + copies PlaceId/GameId, lists every remote path, dumps LocalPlayer values,
+  then live-logs outgoing FireServer/InvokeServer calls in a draggable panel.
+  Use it to capture the IDs for a new game's registry entry.
 
 ## Docs
 

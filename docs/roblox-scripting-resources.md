@@ -101,3 +101,70 @@ A checklist to apply after running a remote spy + Dex on any new game:
 - Per-game scripts live at `scripts/<game>/<name>.luau`.
 - `Redirectory.lua` fetches the right script from `raw.githubusercontent.com` at launch.
 - Docs live in `docs/<game>.md`; reference dumps live in `scripts/<game>/reference/`.
+
+## 8. Second search pass (2026-12-30)
+
+### Script collections / dumps
+- https://github.com/retpirato/Roblox-Scripts (~610★) — largest single grab-bag of
+  community scripts seen. Quality varies per file; scan before running.
+- https://github.com/v60x/Roblox-Require-Scripts (~82★) — collection of server
+  require() scripts / backdoor require vectors. Useful for understanding how
+  require-based persistence works in games.
+- https://github.com/Anaminus/roblox-library (~74★) — legit Roblox module/script
+  snippets (Anaminus is a long-standing Roblox community member).
+
+### Deobfuscators / devirtualizers
+- https://github.com/caomod2077/Deobfuscator-Luraph-V15 (~230★) — standalone Luraph
+  v15 deobfuscator/devirtualizer.
+  CAUTION: 230★ with little history. Read the source before running; deobfuscator
+  repos are a known lure for infostealers.
+- https://github.com/hutaoshusband/Prometheus-WeAre-Devs-Dumper (~56★) — Python
+  trace-based deobfuscator for WeAreDevs-obfuscated scripts.
+- https://github.com/jte/lua-decompiler (~10★) — Lua 5.1-5.5 / LuaJIT / Luau bytecode
+  decompiler + deobfuscator in one.
+- https://github.com/broskieking/MULTI-DEOBFUSCATOR (~6★) — CLI over 13 Lua/Luau
+  deobfuscation engines.
+
+### UI libraries (for a clean panel instead of raw prints)
+- https://github.com/ActualMasterOogway/Fluent-Renewed (~38★) — maintained Fluent fork.
+- https://github.com/jensonhirst/rayfield-docs (~9★) — Rayfield API reference; Rayfield
+  source ships in the executor workspace.
+- Already local: Fluent, Orion, FluentScriptHub, WindUI-ish folders in Xeno workspace.
+
+### ESP / drawing
+- https://github.com/GhostDuckyy/ESP-Library (~26★) — drawing-based ESP library.
+- https://github.com/tulontop/esp-lib.lua (~8★) — minimal drawing ESP helpers.
+- https://github.com/dementiaenjoyer/Better-Drawing (~3★) — drawing library wrapper
+  for ESP boxes/lines/tracers.
+
+### External cheat development (C++ / internal-memory side)
+- https://github.com/roblox-cheatbook/roblox-cheatbook (~8★) — comprehensive reference
+  and guide to external Roblox tooling. Good read for the architecture.
+- https://github.com/kaisahur/ford-external (~9★) — external cheat base in C++,
+  DirectComposition overlay.
+- https://github.com/dayoungthugger/roblox-external-base (~3★) — lightweight external base.
+- https://github.com/yeenrux/Roblox-POC-Mac-External (~7★) — macOS arm64 external POC.
+
+### Avoid / likely bait
+- Repos named `xeno-free-hack`, `*-cheat-2026`, `keyless executor` with 0-1★ and no
+  commit history: almost always trojan bait or ad-farm, never tools. Never paste their
+  `loadstring(game:HttpGet(...))` into an executor without reading it.
+
+## 9. In-repo recon tool
+
+`scripts/tools/recon.luau` — run manually once per new game:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/recon.luau"))()
+```
+
+Prints + copies to clipboard: `PlaceId`, `GameId`, `PlaceVersion`, executor name,
+every RemoteEvent/RemoteFunction/UnreliableRemoteEvent/BindableEvent path under
+ReplicatedStorage/Workspace/LocalPlayer, and LocalPlayer ValueBase state
+(leaderstats, InventorySpace, etc.). Then hooks `__namecall` and logs every outgoing
+`FireServer` / `InvokeServer` with argument reprs live in a draggable panel
+(RightControl toggles it). Use it to get the IDs to fill into `Redirectory.lua`
+and to map remotes before writing a solver.
+
+Note: outgoing only. For incoming server→client calls and script call-site tracing,
+run Hydroxide or SimpleSpy alongside (hooks both directions + debug.info).
