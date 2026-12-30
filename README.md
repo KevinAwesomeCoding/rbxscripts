@@ -26,7 +26,9 @@ rbxscripts/
         ├── reference/Sigmamoment.lua   (source reference, not auto-loaded)
         └── (cave_diving_solver.luau — TODO)
     └── tools/
-        └── recon.luau                  (manual: IDs, remotes, state, outgoing spam)
+        ├── recon.luau                  (manual: IDs, remotes, state, outgoing spy)
+        ├── spy.luau                    (manual: two-way spy - OUT/invoke-return/IN)
+        ├── mapper.luau                 (manual: full game snapshot -> text file + find)
         └── template.luau               (starter for a new per-game script)
 ```
 
@@ -39,6 +41,17 @@ rbxscripts/
   Prints + copies PlaceId/GameId, lists every remote path, dumps LocalPlayer values,
   then live-logs outgoing FireServer/InvokeServer calls in a draggable panel.
   Use it to capture the IDs for a new game's registry entry.
+- `scripts/tools/spy.luau` — two-way remote spy:
+  ```lua
+  loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/spy.luau"))()
+  ```
+  Amber = outgoing FireServer/InvokeServer, green = invoke return, cyan = incoming
+  server calls (auto-attaches listeners to every RemoteEvent, rescans every 2 s).
+  Filter box, direction toggle, pause, click-to-copy, `RCtrl` hides it.
+  API: `getgenv().spy.pause/resume/filter/clear/rescan/stats`.
+- `scripts/tools/mapper.luau` — full client snapshot to `rbxscripts_map_<PlaceId>.txt`:
+  class histogram, every script + bytecode size, remotes, ValueBase values,
+  clickable GUI, workspace models. Query live via `getgenv().mapper.find/tree/props`.
 - `scripts/tools/template.luau` — starter for a new per-game script: self-gate,
   safe invoke/fire, ring trick, value watcher, toggle UI, lifecycle + console API.
   Copy to `scripts/<game>/<name>.luau` and fill in.

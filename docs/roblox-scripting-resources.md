@@ -211,3 +211,96 @@ self-gate, `log`, `invoke` (watchdog so a hung RemoteFunction never freezes the
 script), `fire` (cooldown), `withRing` (proximity-ring trick), `getValue`/`watch`
 (ValueBase helpers), `start`/`stop` lifecycle with connection cleanup, a minimal
 toggle button, and a `getgenv()[NAME]` console API.
+
+## 12. Fourth search pass (2026-12-30) — decompilers, saveinstance forks, Hyperion research
+
+### Remote spies (additions to section 1)
+- https://github.com/Deccatron/DexSpy (~8★) — remote spy that runs on top of Dex,
+  works on any executor. Good when you want explorer + spy in one panel.
+- https://github.com/gogo9211/Roblox-Remote-Spy (~11★) — no-description minimal
+  spy; source is small enough to read in one sitting.
+
+### Luau decompilers / bytecode tooling
+- https://github.com/PumbaaDev/luau-decompiler (~21★) — Rust, fully offline Luau
+  bytecode decompiler + disassembler + obfuscator; claims semantic round-trip
+  verification (decompile → recompile → decompile matches). Modern pick.
+- https://github.com/1suite/Hydronium (~11★) — optimization-focused Luau IR for
+  obfuscation and lifting. Useful library if you want to build your own pass.
+- https://github.com/sfr-development/Lua-Obfuscator-Clyde-Protection (~56★) —
+  VM-based obfuscator. Use to test your own scripts' resilience, not for hiding
+  anything from a game you're attacking (client scripts are always dumpable).
+
+### SaveInstance forks (client-side copy of a game for offline reading)
+- https://github.com/RiseBlox/UltimateSaveInstance (~12★) — USI, saves the game
+  as it looks to the client.
+- https://github.com/astralsc/UniversalSynSaveInstance (~8★) — re-upload of
+  UniversalSynSaveInstance; can write Roblox format files.
+- https://github.com/andrewexec/USSI-Redux (~2★) — USSI revival.
+- https://github.com/enowdev/enowxdumper (~8★) — asset dumper (meshes/textures).
+- https://github.com/jestermaxdelta/Roblox-Game-Dumper (~2★) — tree, props,
+  remotes, assets, decompiled scripts + Studio rebuild script.
+- https://github.com/Code-Leafy/Roblox-MCP (~19★) — "attach your AI to the live
+  Roblox game" server, built-in saveinstance. Read the source before running —
+  it proxies your executor to a local MCP endpoint.
+
+### Gameplay / utility libraries
+- https://github.com/Exunys/Config-Library (~7★) — save/load configs with types
+  Color3, Vector3, CFrame, EnumItems — good for persisting solver settings.
+- https://github.com/mixercodes/sightline-esp (~1★) — pixel-exact ESP library
+  (boxes, health, skeletons, chams).
+- https://github.com/liam0999/Drawing2 (~6★) — cleaned-up wrapper that mimics
+  the Drawing library in pure GUI instances.
+
+### Hyperion / executor internals research
+- https://github.com/ujjal-saha/velocity-reverse-eng (~5★) — static + RAM-unpacked
+  write-up of Velocity Lite: Hyperion bypasses, PoolParty v7 injection, internal
+  executor architecture, X25519/AES-GCM auth, verified Roblox offsets. Read, don't
+  run; it's documentation of someone else's internal cheat.
+- https://github.com/mocasus/morvo (~3★) — Android ARM64 executor from scratch
+  (Luau VM manipulation, Hyperion bypass) — architecture reference.
+- https://github.com/meltedcubes/sebastian (~31★) — PE decryptor for
+  Hyperion-protected binaries (from pass 3).
+
+### Bait additions
+- `CylinderStorkDivider/arceus-x-executor` (~82★) — description literally says
+  "Page updated 30 December 2026", generic keyless-executor prose. Same SEO
+  cluster as the pass-3 spam. One-line `loadstring` bait.
+- `demoos415/lua-script-bridge` (~70★) — "AI-Powered Roblox Luau Code Execution
+  Server 2026". Sounds useful, smells like the same cluster. Skip.
+
+## 13. In-repo bidirectional spy + mapper
+
+`scripts/tools/spy.luau` — the incoming-side gap recon.luau leaves:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/spy.luau"))()
+```
+
+- **OUT** (amber): `__namecall` hook → `FireServer` / `InvokeServer` with repr args.
+- **RET** (green): return value of every `InvokeServer`.
+- **IN** (cyan): attaches `OnClientEvent` listeners to every `RemoteEvent` /
+  `UnreliableRemoteEvent` under ReplicatedStorage, Workspace and LocalPlayer,
+  logs the args the SERVER sends. Rescans every 2 s so remotes created later by
+  the game are picked up automatically. (Args only — no source stack; for call
+  sites use Hydroxide/SimpleSpy.)
+- Panel: filter TextBox, pause/resume, direction cycle `all → out → in`,
+  copy-log, clear, dump remotes to clipboard, click any line to copy it.
+  `RightControl` hides it.
+- Console API: `getgenv().spy.pause() / .resume() / .filter("text") / .clear() /
+  .rescan() / .stats()`.
+
+`scripts/tools/mapper.luau` — whole-client snapshot to a text file:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/mapper.luau"))()
+```
+
+- Writes `rbxscripts_map_<PlaceId>.txt` via `writefile`: class histogram, every
+  script (`LuaSourceContainer`) with bytecode byte count from `getscriptbytecode`,
+  every remote, every ValueBase with its value, every clickable GUI element under
+  PlayerGui, every workspace Model/Folder.
+- Console API: `getgenv().mapper.find("Ore")`, `.tree("Workspace.Ores", 2)`,
+  `.props("Workspace.Ores.HB")`, `.rebuild()`.
+- Typical flow on a new game: `recon.luau` (IDs + remotes) → `mapper.luau`
+  (find the objects) → `spy.luau` (watch both directions live) → copy
+  `template.luau` → solver.
