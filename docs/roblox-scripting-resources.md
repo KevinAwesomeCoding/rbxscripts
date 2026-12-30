@@ -397,3 +397,64 @@ loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rb
   (~72★) — all "keyless … 2026" templates, all pushed within days.
   Rule of thumb reinforced: stars don't rescue a repo whose description is a
   keyword-stuffed sentence and whose commits are a single drop.
+
+## 15. Sixth search pass (2026-12-30) — API dumps, local runtimes, dev-tooling chain
+
+### API dumps / datamining (know the engine surface before writing a line)
+- `MSayib/roblox-dev-skill` (~201★) — agent skill covering strict Luau, Roblox
+  security and API conventions; drops into Claude Code / Codex as a skill file.
+- `arivera1970/Roblox-Studio-Archive-Index` (~71★) — datamined archive index:
+  API dumps, client tracker, FastFlags, plugin/luapackage metadata. Great for
+  checking whether a property/flag exists before relying on it.
+- `MaximumADHD/Roblox-API-Dump-Tool` (~59★) — view + diff the latest API dump files.
+- `Dekkonot/rbx-api-dump` (~20★) — module for working with the API dump.
+- `cxmeel/dump-parser` (~8★) — parses dump JSON (used by tooling above).
+
+### Local runtimes / offline testing (test scripts without joining a game)
+- `Xyraniz/Lumora` (~13★) — Luau runtime outside Studio, Roblox-shaped APIs +
+  executor-compatible functions. Useful smoke-test harness before spawning Roblox.
+- `pesde-pkg/pesde` (~143★) — Luau package manager (Roblox + Lune + standalone).
+- `Anaminus/rbxmk` (~140★) — process Roblox files (rbxl/rbxl/xi) from the CLI.
+- `lest-luau/lest` (~15★) — Luau testing toolchain (spec runner + assertions).
+- `metamethods/typed` (~14★) — runtime type validation library for Luau.
+- `gaymeowing/luauberries` (~37★) — grab-bag of Lune/Luau/Roblox libraries.
+- `kumori-kuno/kAPI` (~2★) — minimal vanilla executor environment (for testing).
+- `zriptic/roclicks-skills` (~41★) — Claude Code skills + meshlab toolkit for
+  Roblox asset work (UI/VFX/stud builds via Lune).
+
+### Combat / hitbox
+- `RectangularObject/UniversalHBE` (~20★) — universal hitbox extender (the
+  reference implementation the other 0★ copies clone).
+- `2244qazwsx0/rspy` — typo, actual: `2233qazwsx0/rspy` (~1★) — remote
+  observer/tamper programmable API for executors.
+
+### Executor RE write-ups
+- `whatever3321/nexomia-leaked` (~7★) — static RE of Nexomia executor build 0.5.0:
+  module decryption, Luau API map, injection notes.
+- `ujjal-saha/velocity-reverse-eng` (~5★) — already listed pass 4; still the
+  deepest Hyperion write-up found.
+
+### Bait additions this pass
+- More "executor 2026" single-drop repos (`sSirHurt/SirHurt-Ex-2026` 0★,
+  `prizecrewma/Roblox-Executor---Roblox-Script-Executor-2026` 7★,
+  `virrylesstx/Xeno-Executor` 1★ — note: impersonates the Xeno name, do not run).
+- `lusheelk7688-pixel/luau-pkg-forge` (~70★) and `tanantha444-collab/lune-egg-chase-deterministic-net`
+  (~68★) — same keyword template as the pass-5 bait, unrelated to Luau tooling.
+
+## 16. In-repo source grabber
+
+`scripts/tools/srcgrab.luau` — decompile every client-reachable script to disk:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/scripts/tools/srcgrab.luau"))()
+```
+
+- Walks `ReplicatedStorage`, `ReplicatedFirst`, `StarterPlayer`, `StarterGui`,
+  `StarterPack`, `Workspace`, `Lighting`, `ServerStorage`, `ServerScriptService`.
+- For each `LuaSourceContainer`: `getscriptbytecode` then `decompile` (both
+  `pcall`ed). Writes `rbxscripts_src_<PlaceId>/<path>.luau` + `index.txt`.
+- No `decompile` in the executor? Falls back to a stub `.luau` + raw `.luac`
+  per script so you still get the full script inventory and bytecode sizes.
+- Report is copied to clipboard; console API `getgenv().srcgrab.run() / .report() / .files`.
+- Run it right after `recon.luau` + `mapper.luau`: you get the game's client
+  source to read alongside the live remote spy log.
