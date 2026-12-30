@@ -29,6 +29,8 @@ rbxscripts/
 
 ## Docs
 
+- `docs/roblox-scripting-resources.md` — curated GitHub repos (remote spies, decompilers,
+offsets, explorers) + vulnerability checklist for writing OP scripts.
 - `docs/cave-diving-experience.md` — Cave Diving Experience (mining) game internals:
   remote names, world structure, proximity-ring trick, source-script bugs, and the
   planned `cave_diving_solver.luau` blueprint. Status: not implemented yet.
