@@ -65,12 +65,11 @@ local function repr(v, depth)
     return ok and s or t
 end
 
-local function argsRepr(...)
-    local packed = table.pack(...)
+local function argsRepr(packed)
     local parts = {}
     for i = 1, math.min(packed.n, 10) do parts[i] = repr(packed[i]) end
     if packed.n > 10 then parts[#parts + 1] = "..." end
-    return table.concat(parts, ", "), packed.n
+    return table.concat(parts, ",")
 end
 
 local function relPath(inst)
@@ -316,8 +315,9 @@ local hookOk, hookErr = pcall(function()
         local watch = method == "FireServer" or method == "InvokeServer"
         if watch and not state.paused then
             local nm = typeof(self) == "Instance" and relPath(self) or tostring(self)
+            local packed = table.pack(...)
             local ok, err = pcall(function()
-                local a = argsRepr(...)
+                local a = argsRepr(packed)
                 state.countOut = state.countOut + 1
                 push(string.format("%s OUT %s:%s(%s)", stamp(), nm, method, a), COL_OUT)
             end)
@@ -349,8 +349,9 @@ local function attachIncoming(ev)
     local ok, conn = pcall(function()
         return ev.OnClientEvent:Connect(function(...)
             if state.paused then return end
+            local packed = table.pack(...)
             local good, err = pcall(function()
-                local a = argsRepr(...)
+                local a = argsRepr(packed)
                 state.countIn = state.countIn + 1
                 push(string.format("%s IN  %s(%s)", stamp(), relPath(ev), a), COL_IN)
             end)
