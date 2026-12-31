@@ -135,6 +135,12 @@ local REGISTRY = {
         games = { 10775003394 },
         files = { "scripts/bed-brawl/bed_brawl.luau" },
     },
+    {
+        name = "purgatory_anti_afk",
+        places = { 111510466699934 },
+        games = { 7612376466 },
+        files = { "scripts/purgatory/anti_afk.luau" },
+    },
 }
 
 -- =====================================================================
