@@ -21,6 +21,12 @@ rbxscripts/
     │   └── Kick a Lucky Block Equip Best Pet.lua (place 89469502395769)
     └── lookdown/
         └── lookdown.lua                (GameId 10148749921)
+    └── purgatory/
+        ├── anti_afk.luau               (lobby 111510466699934 / universe 7612376466)
+        └── op.luau                     (in-game 71184132329621: invincible, kill aura, auto farm)
+    └── 13-days-to-escape/
+        ├── anti_afk.luau               (place 109877974698369 / universe 10769941703)
+        └── escape_assist.luau          (ESP + objective HUD + auto-prompt + auto-dig)
     └── cave-diving/
         ├── reference/OP_Menu.lua       (source reference, not auto-loaded)
         ├── reference/Sigmamoment.lua   (source reference, not auto-loaded)
@@ -60,6 +66,11 @@ rbxscripts/
 
 - `docs/roblox-scripting-resources.md` — curated GitHub repos (remote spies, decompilers,
 offsets, explorers) + vulnerability checklist for writing OP scripts.
+- `docs/escape13-plan.md` — 13 Days to Escape (Vesper / cell-block-b) recon: remotes,
+dig mechanics, escape steps, and the assist/auto-dig script notes.
+- `docs/purgatory-op.md` — Purgatory OP assistant: invincibility method, kill aura,
+auto-upgrade and auto-retry remote shapes, auto-farm loop, and the lobby
+auto-buy shop (swords/effects/emotes/anims/contracts/mastery).
 - `docs/cave-diving-experience.md` — Cave Diving Experience (mining) game internals:
   remote names, world structure, proximity-ring trick, source-script bugs, and the
   planned `cave_diving_solver.luau` blueprint. Status: not implemented yet.
@@ -74,6 +85,29 @@ offsets, explorers) + vulnerability checklist for writing OP scripts.
 Every per-game script also self-gates on `PlaceId`/`GameId` as a second layer
 of defense, so running one directly in the wrong game exits immediately.
 
+### Universal keepalive (automatic)
+
+The moment **any** registry script runs, `Redirectory.lua` installs a shared
+keepalive before loading the script:
+
+- **Anti-AFK:** hooks `LocalPlayer.Idled` and pulses mouse/key input every 120 s.
+- **Auto-reconnect:** watches for Roblox's disconnect/connection-error UI
+  (and heartbeat gaps), then rejoins the same `PlaceId` + `JobId` via
+  `TeleportToPlaceInstance`, falling back to `Teleport(PlaceId)`.
+- **Retry loop:** failed teleports (`TeleportInitFailed`) retry automatically
+  every few seconds until the client lands.
+- **Survives rejoin:** queues a bootstrap with `queue_on_teleport` that reloads
+  `Redirectory.lua` (from GitHub or the cached copy in `rbxscripts_cache/`) so
+  every game script comes back after reconnect.
+
+Inspect or control it from the console:
+
+```lua
+getgenv().RedirectoryKeepalive.status()   -- active, pulses, reconnect attempts
+getgenv().RedirectoryKeepalive.rejoin()   -- force a rejoin
+print(getgenv().Redirectory.keepaliveStatus())
+```
+
 ## Runtime API
 
 Set from the executor console or another script:
@@ -86,6 +120,8 @@ getgenv().Redirectory.reload("trivia_solver")              -- re-fetch and re-ru
 getgenv().Redirectory.loadFor(5946155382)                  -- load for a specific id
 getgenv().Redirectory.list()                               -- print registry state
 getgenv().Redirectory.cacheClear()                         -- wipe local cache
+getgenv().Redirectory.keepaliveStatus()                    -- keepalive status string
+getgenv().Redirectory.rejoin("manual")                      -- force reconnect
 ```
 
 Scripts are fetched from `raw.githubusercontent.com/.../main/...` and cached
