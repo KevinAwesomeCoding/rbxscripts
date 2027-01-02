@@ -24,6 +24,11 @@ end
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local LocalPlayer = Players.LocalPlayer
+if not LocalPlayer then
+	-- Autoexec can run before LocalPlayer exists (early join/rejoin): wait.
+	repeat task.wait(0.1) until Players.LocalPlayer
+	LocalPlayer = Players.LocalPlayer
+end
 local Remotes = ReplicatedStorage:WaitForChild("Remotes")
 local Stunts = Remotes:WaitForChild("Stunts")
 local BikeAction = Remotes:WaitForChild("BikeAction")

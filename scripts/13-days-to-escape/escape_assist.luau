@@ -12,6 +12,10 @@ local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local UserInputService = game:GetService("UserInputService")
 local localPlayer = Players.LocalPlayer
+if not localPlayer then
+    repeat task.wait(0.1) until Players.LocalPlayer
+    localPlayer = Players.LocalPlayer
+end
 local env = type(getgenv) == "function" and getgenv() or _G
 
 if type(env.Escape13Assist) == "table" and type(env.Escape13Assist.unload) == "function" then

@@ -25,6 +25,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local localPlayer = Players.LocalPlayer
+if not localPlayer then
+    repeat task.wait(0.1) until Players.LocalPlayer
+    localPlayer = Players.LocalPlayer
+end
 local env = type(getgenv) == "function" and getgenv() or _G
 
 if type(env.PURGATORY_OP) == "table" and type(env.PURGATORY_OP.unload) == "function" then

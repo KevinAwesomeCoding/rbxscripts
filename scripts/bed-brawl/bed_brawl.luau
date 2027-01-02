@@ -9,6 +9,10 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local localPlayer = Players.LocalPlayer
+if not localPlayer then
+    repeat task.wait(0.1) until Players.LocalPlayer
+    localPlayer = Players.LocalPlayer
+end
 local env = type(getgenv) == "function" and getgenv() or _G
 
 if type(env.BedBrawl) == "table" and type(env.BedBrawl.unload) == "function" then

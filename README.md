@@ -121,18 +121,44 @@ of defense, so running one directly in the wrong game exits immediately.
 
 ### Universal keepalive (automatic)
 
-The moment **any** registry script runs, `Redirectory.lua` installs a shared
-keepalive before loading the script:
+The moment `Redirectory.lua` runs (before and regardless of any game-script
+match), it installs a shared keepalive:
 
-- **Anti-AFK:** hooks `LocalPlayer.Idled` and pulses mouse/key input every 120 s.
-- **Auto-reconnect:** watches for Roblox's disconnect/connection-error UI
-  (and heartbeat gaps), then rejoins the same `PlaceId` + `JobId` via
-  `TeleportToPlaceInstance`, falling back to `Teleport(PlaceId)`.
-- **Retry loop:** failed teleports (`TeleportInitFailed`) retry automatically
-  every few seconds until the client lands.
-- **Survives rejoin:** queues a bootstrap with `queue_on_teleport` that reloads
-  `Redirectory.lua` (from GitHub or the cached copy in `rbxscripts_cache/`) so
-  every game script comes back after reconnect.
+- **Anti-AFK:** hooks `LocalPlayer.Idled` (retrying until `LocalPlayer` exists
+  — autoexec can run before the player object is ready on a join/rejoin), and on
+  its own wall-clock timer (every 60 s, independent of the game loop) injects
+  real input via `game:GetService("VirtualUser")`: `CaptureController()` +
+  `ClickButton2`, plus a ±1 px `mousemoverel` nudge and a brief
+  `keypress`/`keyrelease` tap. VirtualUser events are indistinguishable from a
+  human press, so the idle detector resets even if the game ignores synthetic
+  keys.
+- **Auto-reconnect:** polls the CoreGui disconnect UI every 2 s and runs a real
+  heartbeat watchdog in a separate thread (no Heartbeat for 30 s while the game
+  is loaded = stalled -> rejoin). Detection is text-based on visible labels
+  (connection error/lost, disconnected, server shutting down) and visible
+  Reconnect/Rejoin buttons — it never matches the generic `ErrorPrompt` frame
+  name, because Roblox reuses that frame for benign prompts like
+  "Teleport Failed (Error Code: 773)" which caused false reconnect loops. On a
+  hit it first fires Roblox's own **Reconnect** button via `getconnections`,
+  then falls back to `TeleportToPlaceInstance(PlaceId, JobId)` and rotates to
+  `Teleport(PlaceId)` (new server) if the same-server attempt fails.
+- **Retry loop + backoff:** only teleports initiated by the keepalive are
+  retried (`TeleportInitFailed` from game-driven lobby/server transitions is
+  ignored); attempts back off 8 s -> 16 s -> 32 s -> 60 s.
+- **Survives any teleport:** `queue_on_teleport` is queued at install time (not
+  only during a reconnect), and the queued bootstrap refetches the loader from
+  GitHub with a cache fallback (`rbxscripts_cache/rbxscripts_bundle.lua` or
+  `rbxscripts_cache/Redirectory.lua`) so scripts come back even with the
+  network down.
+- **Scripts wait for `LocalPlayer`:** every auto-loaded game script waits for
+  `Players.LocalPlayer` before indexing it, so an early autoexec/rejoin reload
+  no longer crashes with `attempt to index nil with 'GetAttribute'`.
+- **Caveat:** if the executor itself fails to inject on a join, no in-game
+  script can run — re-inject (or let `mcp-loader.lua` reconnect) to restore the
+  keepalive.
+
+`Keepalive.status()` reports `pulseSource=virtualuser|mouse|key|none` so you
+can see which pulse path is actually landing.
 
 Inspect or control it from the console:
 

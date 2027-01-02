@@ -90,39 +90,80 @@ local Keepalive = {
     placeId = game.PlaceId,
     jobId = game.JobId,
     gameId = game.GameId,
-    interval = 120,
+    interval = 60,
     pulses = 0,
     ticks = 0,
     lastPulse = 0,
     idledHooks = 0,
     lastBeat = os.clock(),
+    staleLimit = 30,
     reconnectCooldown = 8,
+    backoff = 8,
     reconnectAttempts = 0,
     reconnecting = false,
+    retryScheduled = false,
+    lastTeleportFail = nil,
+    teleportPending = false,
+    teleportMode = "instance", -- next reconnect: same-server instance, then new server
+    lastTeleportMode = nil,
+    idledConn = nil,
     pendingReset = false,
     lastReason = nil,
+    pulseSource = "none",
+    vu = nil,
+    buttonClicks = 0,
     connections = {},
 }
 
-local function keepalive_has(name)
-    return type(G[name]) == "function"
+local function keepalive_fn(name)
+    local f = G[name]
+    if type(f) == "function" then return f end
+    local ok, f2 = pcall(function() return _G[name] end)
+    if ok and type(f2) == "function" then return f2 end
+    return nil
 end
 
+local function keepalive_vu()
+    if Keepalive.vu then return Keepalive.vu end
+    local ok, vu = pcall(function() return game:GetService("VirtualUser") end)
+    if ok and vu then
+        Keepalive.vu = vu
+        return vu
+    end
+    return nil
+end
+
+-- Real input injection beats every other anti-AFK trick: VirtualUser events
+-- are indistinguishable from the player pressing a button to Roblox's idle
+-- detector (works even if the game ignores synthetic key events).
 local function keepalive_pulse()
     if not Keepalive.active then return end
-    Keepalive.ticks = Keepalive.ticks + 1
     Keepalive.pulses = Keepalive.pulses + 1
     Keepalive.lastPulse = os.clock()
-    if keepalive_has("mousemoverel") then
-        pcall(function() mousemoverel(1, 0) end)
-        pcall(function() mousemoverel(-1, 0) end)
+    local done = false
+    local vu = keepalive_vu()
+    if vu then
+        pcall(function() vu:CaptureController() end)
+        pcall(function() vu:ClickButton2(Vector2.new(0, 0)) end)
+        Keepalive.pulseSource = "virtualuser"
+        done = true
     end
-    if keepalive_has("keypress") and keepalive_has("keyrelease") then
+    local mmr = keepalive_fn("mousemoverel")
+    if mmr then
+        pcall(mmr, 1, 0)
+        pcall(mmr, -1, 0)
+        done = true
+    end
+    local kp, kr = keepalive_fn("keypress"), keepalive_fn("keyrelease")
+    if kp and kr then
         pcall(function()
-            keypress(0x20)
-            keyrelease(0x20)
+            kp(0x20)
+            task.wait(0.05)
+            kr(0x20)
         end)
+        done = true
     end
+    if not done then Keepalive.pulseSource = "none" end
 end
 
 local function keepalive_bootstrap_code()
@@ -140,12 +181,15 @@ if ok and type(got) == "string" and #got > 0
     body = got
 end
 if not body and type(isfile) == "function" and type(readfile) == "function" then
-    local okc, c = pcall(function()
-        if isfile("rbxscripts_cache/Redirectory.lua") then
-            return readfile("rbxscripts_cache/Redirectory.lua")
+    for _, path in ipairs({ "rbxscripts_cache/rbxscripts_bundle.lua", "rbxscripts_cache/Redirectory.lua" }) do
+        local okc, c = pcall(function()
+            if isfile(path) then return readfile(path) end
+        end)
+        if okc and type(c) == "string" and #c > 0 then
+            body = c
+            break
         end
-    end)
-    if okc and type(c) == "string" and #c > 0 then body = c end
+    end
 end
 if body then
     local chunk = loadstring(body)
@@ -155,14 +199,60 @@ end
 end
 
 local function keepalive_queue_on_teleport()
-    if type(queue_on_teleport) ~= "function" then return end
-    pcall(queue_on_teleport, keepalive_bootstrap_code())
+    local q = keepalive_fn("queue_on_teleport")
+    if not q then return false end
+    pcall(q, keepalive_bootstrap_code())
+    return true
+end
+
+-- Roblox's own disconnect screen has a Reconnect button. Firing its click
+-- connections (getconnections) is the most reliable rejoin path because
+-- TeleportService can be flaky while the connection is dead.
+local function keepalive_find_reconnect_button()
+    local ok, coreGui = pcall(function() return game:GetService("CoreGui") end)
+    if not ok or not coreGui then return nil end
+    for _, d in ipairs(coreGui:GetDescendants()) do
+        if d:IsA("TextButton") then
+            local t = tostring(d.Text):lower()
+            if t:find("reconnect", 1, true) or t:find("rejoin", 1, true) or t:find("retry", 1, true) then
+                local cur = d
+                local visible = true
+                while cur and cur ~= coreGui do
+                    if cur:IsA("GuiObject") and cur.Visible == false then visible = false break end
+                    if cur:IsA("ScreenGui") and cur.Enabled == false then visible = false break end
+                    cur = cur.Parent
+                end
+                if visible then return d end
+            end
+        end
+    end
+    return nil
+end
+
+local function keepalive_try_reconnect_button()
+    local btn = keepalive_find_reconnect_button()
+    if not btn then return false end
+    local gc = keepalive_fn("getconnections")
+    if not gc then return false end
+    local ok, conns = pcall(gc, btn.MouseButton1Click)
+    if not ok or type(conns) ~= "table" then return false end
+    local fired = false
+    for _, c in ipairs(conns) do
+        local fok = pcall(function()
+            if type(c.Fire) == "function" then c:Fire() else c.Function(btn) end
+        end)
+        if fok then
+            fired = true
+            Keepalive.buttonClicks = Keepalive.buttonClicks + 1
+        end
+    end
+    return fired
 end
 
 local function keepalive_rejoin(reason)
     local now = os.clock()
     if Keepalive.reconnecting then return false end
-    if now - (Keepalive.lastAttempt or 0) < Keepalive.reconnectCooldown then return false end
+    if now - (Keepalive.lastAttempt or 0) < Keepalive.backoff then return false end
 
     local Players = game:GetService("Players")
     local TeleportService = game:GetService("TeleportService")
@@ -182,30 +272,47 @@ local function keepalive_rejoin(reason)
     Keepalive.reconnectAttempts = Keepalive.reconnectAttempts + 1
     Keepalive.reconnecting = true
     Keepalive.lastReason = reason
+    Keepalive.backoff = math.min(60, 8 * (2 ^ math.min(Keepalive.reconnectAttempts - 1, 3)))
     warn(("[Redirectory] keepalive reconnect #%d (%s) -> place %s job %s"):format(
         Keepalive.reconnectAttempts, tostring(reason),
         tostring(Keepalive.placeId), tostring(Keepalive.jobId)
     ))
     keepalive_queue_on_teleport()
 
-    task.spawn(function()
-        local ok = false
-        if Keepalive.jobId and #Keepalive.jobId > 0 then
-            ok = pcall(function()
-                TeleportService:TeleportToPlaceInstance(Keepalive.placeId, Keepalive.jobId, lp)
-            end)
-        end
-        if not ok then
-            ok = pcall(function()
-                TeleportService:Teleport(Keepalive.placeId, lp)
-            end)
-        end
-        if not ok then
-            Keepalive.reconnecting = false
-            Keepalive.lastAttempt = 0
-            warn("[Redirectory] keepalive reconnect teleport call failed; will retry")
-        end
-    end)
+    -- First choice: press Roblox's own Reconnect button if the prompt is up.
+    local clicked = false
+    pcall(function() clicked = keepalive_try_reconnect_button() end)
+
+    if not clicked then
+        Keepalive.teleportPending = true
+        task.spawn(function()
+            local ok = false
+            local usePlace = Keepalive.teleportMode == "place"
+                or not Keepalive.jobId or #Keepalive.jobId == 0
+            if not usePlace then
+                ok = pcall(function()
+                    TeleportService:TeleportToPlaceInstance(Keepalive.placeId, Keepalive.jobId, lp)
+                end)
+                Keepalive.lastTeleportMode = ok and "instance" or nil
+            end
+            if not ok then
+                ok = pcall(function()
+                    TeleportService:Teleport(Keepalive.placeId, lp)
+                end)
+                if ok then Keepalive.lastTeleportMode = "place" end
+            end
+            if not ok then
+                Keepalive.teleportPending = false
+                Keepalive.reconnecting = false
+                Keepalive.lastAttempt = 0
+                warn("[Redirectory] keepalive reconnect teleport call failed; will retry")
+            end
+        end)
+        -- If the teleport neither lands nor reports failure, release the flag.
+        task.delay(15, function()
+            if Keepalive.teleportPending then Keepalive.teleportPending = false end
+        end)
+    end
 
     -- If the teleport never lands, allow another attempt after a grace period.
     task.delay(10, function()
@@ -251,16 +358,31 @@ local function keepalive_scan_error_ui()
         if n:find("lostconnection", 1, true) then return true end
         if n:find("connectionlost", 1, true) then return true end
         if n:find("disconnectedprompt", 1, true) then return true end
+        if n:find("reconnectprompt", 1, true) then return true end
+        -- NOTE: never match the generic "ErrorPrompt" frame. Roblox reuses
+        -- RobloxPromptGui.promptOverlay.ErrorPrompt for benign prompts like
+        -- "Teleport Failed (Error Code: 773)", which would false-trigger
+        -- reconnect loops. Disconnect detection is text-based below.
         return false
     end
 
     local function scan(instance, depth)
-        if depth > 5 then return false end
+        if depth > 8 then return false end
         for _, child in ipairs(instance:GetChildren()) do
-            if is_visible(child) then
-                if name_matches(child.Name) then return true end
+                        if is_visible(child) then
+
+                -- Only visible GUI elements can be a disconnect prompt. A
+                -- ModuleScript/Folder that happens to be named "ErrorPrompt"
+                -- (CoreGui.RobloxGui.Modules.ErrorPrompt) must never match.
+                if (child:IsA("GuiObject") or child:IsA("ScreenGui")) and name_matches(child.Name) then
+                    return true
+                end
                 if child:IsA("TextLabel") or child:IsA("TextButton") then
                     if text_matches(child.Text) then return true end
+                    if child:IsA("TextButton") then
+                        local bt = tostring(child.Text):lower()
+                        if bt:find("reconnect", 1, true) or bt:find("rejoin", 1, true) then return true end
+                    end
                 end
             end
             if child:IsA("GuiObject") or child:IsA("ScreenGui") or child:IsA("Folder") then
@@ -281,11 +403,11 @@ local function keepalive_install()
     if can_fs() then
         pcall(function()
             if type(makefolder) == "function" then pcall(makefolder, CACHE_DIR) end
-            local path = cache_path("Redirectory.lua")
-            local has = type(isfile) == "function" and isfile(path)
-            if not has then
-                local body = http_get(RAW_BASE .. "Redirectory.lua")
-                if usable_body(body) then writefile(path, body) end
+            local cache_file = CACHE_DIR .. "/Redirectory.lua"
+            if SELF_URL then cache_file = CACHE_DIR .. "/rbxscripts_bundle.lua" end
+            if not isfile(cache_file) then
+                local body = http_get(SELF_URL or (RAW_BASE .. "Redirectory.lua"))
+                if usable_body(body) then writefile(cache_file, body) end
             end
         end)
     end
@@ -301,75 +423,142 @@ local function keepalive_install()
     end
 
     -- Anti-AFK: hook Idled and also pulse on an interval as a fallback.
-    if lp then
+    -- LocalPlayer can be nil when autoexec runs very early on a join/rejoin,
+    -- so poll until it exists instead of giving up on the Idled hook.
+    local function hookIdled()
+        if Keepalive.idledConn ~= nil then return true end
+        local p = Players.LocalPlayer
+        if not p then return false end
         pcall(function()
-            track(lp.Idled:Connect(function()
+            Keepalive.idledConn = track(p.Idled:Connect(function()
                 Keepalive.idledHooks = Keepalive.idledHooks + 1
                 keepalive_pulse()
             end))
         end)
-        if Keepalive.idledHooks == 0 then
-            Keepalive.idledHooks = 1
+        if Keepalive.idledConn ~= nil then
+            Keepalive.idledHooks = math.max(Keepalive.idledHooks, 1)
         end
+        return Keepalive.idledConn ~= nil
+    end
+    hookIdled()
+    if Keepalive.idledConn == nil then
+        task.spawn(function()
+            while Keepalive.active and Keepalive.idledConn == nil do
+                task.wait(0.5)
+                hookIdled()
+            end
+        end)
     end
 
-    -- Teleport failures (including rejoin attempts) retry automatically.
+    -- Teleport failures (including rejoin attempts) retry automatically, but
+    -- only one retry is scheduled at a time and the backoff clock is kept -
+    -- otherwise a persistently failing teleport turns into a retry storm.
     pcall(function()
         track(TeleportService.TeleportInitFailed:Connect(function(player, result, err, placeId)
             if player ~= Players.LocalPlayer then return end
-            warn(("[Redirectory] keepalive teleport failed (%s: %s) - retrying"):format(
+            Keepalive.lastTeleportFail = os.clock()
+            if not Keepalive.teleportPending then
+                -- A teleport started by the game itself failed (lobby/game
+                -- transitions). That is not our reconnect attempt: never
+                -- schedule a rejoin for it.
+                warn(("[Redirectory] game teleport failed (%s: %s) - ignored"):format(
+                    tostring(result), tostring(err)
+                ))
+                return
+            end
+            Keepalive.teleportPending = false
+            warn(("[Redirectory] keepalive teleport failed (%s: %s)"):format(
                 tostring(result), tostring(err)
             ))
+            Keepalive.lastAttempt = os.clock()
             Keepalive.reconnecting = false
-            Keepalive.lastAttempt = 0
-            task.delay(4, function()
+            -- Rotate fallback: same-server instance -> new server -> repeat.
+            if Keepalive.lastTeleportMode == "instance" then
+                Keepalive.teleportMode = "place"
+            else
+                Keepalive.teleportMode = "instance"
+            end
+            if Keepalive.retryScheduled then return end
+            Keepalive.retryScheduled = true
+            task.delay(Keepalive.backoff, function()
+                Keepalive.retryScheduled = false
                 if Keepalive.active then keepalive_rejoin("teleport retry") end
             end)
         end))
     end)
 
     Keepalive.installedAt = os.clock()
-    local acc = 0
-    local poll = 0
-    local lastBeat = os.clock()
+    Keepalive.lastBeat = os.clock()
+
+    -- Arm the loader on ANY teleport/rejoin (game-driven or ours), not only on
+    -- a keepalive reconnect. If the executor re-runs queued code on the new
+    -- server, everything comes back even if autoexec misses the join.
+    keepalive_queue_on_teleport()
+
+    -- Heartbeat health is tracked here (runs whenever the engine ticks);
+    -- the watchdog thread below compares against os.clock() so a stalled /
+    -- frozen game loop is actually detectable.
     pcall(function()
-        track(RunService.Heartbeat:Connect(function(dt)
+        track(RunService.Heartbeat:Connect(function()
             if not Keepalive.active then return end
-            acc = acc + dt
-            poll = poll + dt
+            Keepalive.lastBeat = os.clock()
+            Keepalive.ticks = Keepalive.ticks + 1
+        end))
+    end)
+
+    -- Independent anti-AFK pulse loop + disconnect watchdog. Runs on real
+    -- wall time so it works even when the game loop stalls.
+    task.spawn(function()
+        -- Give the game a few seconds to stabilize, then start pulsing.
+        task.wait(5)
+        local nextPulse = os.clock()
+        local nextScan = os.clock() + 2
+        while Keepalive.active do
             local now = os.clock()
-            if now - lastBeat > 20 then
-                lastBeat = now
-                keepalive_rejoin("heartbeat gap")
-            else
-                lastBeat = now
+            -- Same VM across a teleport: keep the tracked place/job current.
+            if game.PlaceId ~= Keepalive.placeId or game.JobId ~= Keepalive.jobId then
+                Keepalive.placeId = game.PlaceId
+                Keepalive.jobId = game.JobId
+                Keepalive.gameId = game.GameId
+                Keepalive.reconnecting = false
+                Keepalive.teleportPending = false
+                Keepalive.retryScheduled = false
+                nextScan = now + 3
             end
-            if acc >= Keepalive.interval then
-                acc = 0
+            if now >= nextPulse then
+                nextPulse = now + Keepalive.interval
                 keepalive_pulse()
             end
-            if poll >= 2 then
-                poll = 0
-                if not Keepalive.reconnecting
-                    and now - (Keepalive.installedAt or now) >= 5 then
+            if now >= nextScan then
+                nextScan = now + 2
+                if not Keepalive.reconnecting and not Keepalive.teleportPending then
                     local okScan, hit = pcall(keepalive_scan_error_ui)
                     if okScan and hit then
                         keepalive_rejoin("disconnect error UI")
                     end
                 end
             end
-        end))
+            local age = now - Keepalive.lastBeat
+            if age > Keepalive.staleLimit and not Keepalive.reconnecting and not Keepalive.teleportPending then
+                local loadedOk = true
+                pcall(function() loadedOk = game:IsLoaded() end)
+                if loadedOk and Players.LocalPlayer ~= nil then
+                    keepalive_rejoin(("heartbeat stalled %.0fs"):format(age))
+                end
+            end
+            task.wait(0.5)
+        end
     end)
 
-    Keepalive.lastBeat = os.clock()
     return true
 end
 
 function Keepalive.status()
-    return ("active=%s place=%s job=%s pulses=%d idledHooks=%d reconnectAttempts=%d reconnecting=%s lastReason=%s"):format(
+    return ("active=%s place=%s job=%s pulses=%d src=%s idledHooks=%d reconnectAttempts=%d reconnecting=%s teleportPending=%s lastReason=%s backoff=%s"):format(
         tostring(Keepalive.active), tostring(Keepalive.placeId), tostring(Keepalive.jobId),
-        Keepalive.pulses, Keepalive.idledHooks, Keepalive.reconnectAttempts,
-        tostring(Keepalive.reconnecting), tostring(Keepalive.lastReason)
+        Keepalive.pulses, tostring(Keepalive.pulseSource), Keepalive.idledHooks,
+        Keepalive.reconnectAttempts, tostring(Keepalive.reconnecting), tostring(Keepalive.teleportPending),
+        tostring(Keepalive.lastReason), tostring(Keepalive.backoff)
     )
 end
 
@@ -684,6 +873,10 @@ function State.list()
     end
     return out
 end
+
+-- Always install the keepalive, even if the current game has no registered
+-- script (anti-AFK + auto-reconnect must run everywhere).
+keepalive_install()
 
 -- Run for the current game
 State.loadFor(game.PlaceId)
