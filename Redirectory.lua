@@ -490,6 +490,13 @@ local REGISTRY = {
         games = { 10769941703 },
         files = { "scripts/13-days-to-escape/escape_assist.luau" },
     },
+    {
+        -- v6 auto-farm: runs on join (optimal n=10 slow backflip combo, ~15k/bank).
+        name = "rbc_money",
+        places = { 86643068378208 },
+        games = { 10778887318 },
+        files = { "scripts/realistic-bike-crashes/money_farm.luau" },
+    },
 }
 
 -- =====================================================================

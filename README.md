@@ -2,6 +2,21 @@
 
 Universal per-game script loader for Xeno / Auto Excite / generic Luau executors.
 
+## Standing rules (every script, no exceptions)
+
+1. **Always install anti-AFK.** Every script that runs in a game installs its own
+   anti-AFK immediately on load — `LocalPlayer.Idled` hook **plus** a timed input
+   pulse fallback (120 s). Never rely on the user staying at the keyboard; a farm
+   that gets idle-kicked is a dead farm. `Redirectory.lua`'s universal keepalive
+   also runs, but per-script anti-AFK is the belt-and-braces requirement.
+2. **Always auto-reconnect.** The shared keepalive in `Redirectory.lua` detects
+   Roblox's connection-error UI and heartbeat gaps, then rejoins the same
+   PlaceId + JobId (`TeleportToPlaceInstance`, falling back to `Teleport`), with a
+   retry loop and a `queue_on_teleport` bootstrap that reloads `Redirectory.lua`
+   so every game script comes back after the rejoin.
+3. **Anti-AFK goes into the MD too.** Any new game script documents its
+   anti-AFK + reconnect behavior in `docs/<game>.md` and its script header.
+
 ## Layout
 
 ```
@@ -81,6 +96,25 @@ auto-buy shop (swords/effects/emotes/anims/contracts/mastery).
 2. Do **not** also dump the per-game scripts into autoexec — the loader already
    runs the right one from the repo, and duplicates double-execute.
 3. Launch any supported game. Console prints `[Redirectory] <name> loaded`.
+
+### All-in-one bundle (every game, zero network)
+
+`rbxscripts_bundle.lua` is the whole stash in ONE paste — the loader plus every
+registered game script embedded as Lua string literals (built by
+`tools/build_bundle.py`). Load it with one line in any executor:
+
+```lua
+loadstring(game:HttpGet("https://raw.githubusercontent.com/KevinAwesomeCoding/rbxscripts/refs/heads/main/rbxscripts_bundle.lua"))()
+```
+
+Or paste the whole file into the console. It picks the right script per
+`PlaceId`/`GameId` (`[Redirectory] <name> loaded (bundle)`), needs no cache,
+and the teleport bootstrap re-fetches the bundle itself. Rebuild after editing
+any script:
+
+```bash
+python tools/build_bundle.py
+```
 
 Every per-game script also self-gates on `PlaceId`/`GameId` as a second layer
 of defense, so running one directly in the wrong game exits immediately.
